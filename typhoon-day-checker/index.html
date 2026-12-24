@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>颱風假檢查器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --ink:#13212E;
+    --blue:#1F6FD6;
+    --blue-dark:#1859AE;
+    --blue-soft:#EAF2FC;
+    --orange:#F26B21;
+    --orange-soft:#FFF1E8;
+    --line:#D9E2EC;
+    --muted:#5B6B7A;
+    --track:#DCE6F0;
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0;
+    background:#fff;
+    color:var(--ink);
+    font-family:"Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    line-height:1.55;
+    padding-bottom:calc(104px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .wrap{ max-width:880px; margin:0 auto; padding:28px 20px 40px; }
+  .lede{ font-size:17px; margin:0 0 4px; font-weight:500; }
+  .lede-sub{ color:var(--muted); font-size:14px; margin:0 0 26px; }
+
+  /* ---------- inputs ---------- */
+  .controls{ display:grid; gap:14px; }
+  .control{
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:18px 20px 14px;
+  }
+  .control-head{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px; flex-wrap:wrap; margin-bottom:6px;
+  }
+  .control-label{ font-size:17px; font-weight:700; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .beaufort{
+    font-size:13px; font-weight:700; color:var(--blue-dark);
+    background:var(--blue-soft); border-radius:999px; padding:2px 11px;
+    font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
+  .value-box{ display:flex; align-items:baseline; gap:6px; }
+  .value-box input[type="number"]{
+    width:96px; min-height:44px; text-align:right;
+    font-family:"IBM Plex Mono", monospace; font-size:24px; font-weight:600;
+    color:var(--ink); border:1px solid var(--line); border-radius:10px;
+    padding:4px 10px; background:#fff;
+  }
+  .value-box input[type="number"]:focus{ outline:2px solid var(--blue); outline-offset:1px; border-color:var(--blue); }
+  .unit{ color:var(--muted); font-size:14px; white-space:nowrap; }
+
+  .slider-row{ position:relative; padding-top:2px; }
+  input[type="range"]{
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:44px; margin:0; background:transparent; cursor:pointer; display:block;
+  }
+  input[type="range"]::-webkit-slider-runnable-track{
+    height:8px; border-radius:999px;
+    background:linear-gradient(to right, var(--blue) 0%, var(--blue) var(--fill,0%), var(--track) var(--fill,0%), var(--track) 100%);
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:28px; height:28px; border-radius:50%;
+    background:#fff; border:3px solid var(--blue);
+    margin-top:-10px; box-shadow:0 1px 5px rgba(19,33,46,.25);
+  }
+  input[type="range"]::-moz-range-track{ height:8px; border-radius:999px; background:var(--track); }
+  input[type="range"]::-moz-range-progress{ height:8px; border-radius:999px; background:var(--blue); }
+  input[type="range"]::-moz-range-thumb{
+    width:22px; height:22px; border-radius:50%;
+    background:#fff; border:3px solid var(--blue);
+    box-shadow:0 1px 5px rgba(19,33,46,.25);
+  }
+  input[type="range"]:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; border-radius:8px; }
+
+  .scale{ position:relative; height:22px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .scale .min{ position:absolute; left:0; }
+  .scale .max{ position:absolute; right:0; }
+  .scale .threshold{
+    position:absolute; transform:translateX(-50%); white-space:nowrap;
+    color:var(--orange); font-weight:700;
+  }
+  .scale .threshold::before{
+    content:""; position:absolute; left:50%; top:-14px;
+    width:2px; height:9px; background:var(--orange); border-radius:1px;
+  }
+
+  /* ---------- results ---------- */
+  section.result{ margin-top:34px; }
+  h2{ font-size:20px; font-weight:900; margin:0 0 4px; letter-spacing:.01em; }
+  .result-sub{ color:var(--muted); font-size:14px; margin:0 0 16px; }
+
+  .verdict{
+    border-radius:16px; padding:20px;
+    display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+  }
+  .verdict.met{ background:var(--blue-soft); }
+  .verdict.unmet{ background:var(--orange-soft); }
+  .verdict-word{ font-size:44px; font-weight:900; line-height:1.1; }
+  .verdict.met .verdict-word{ color:var(--blue); }
+  .verdict.unmet .verdict-word{ color:var(--orange); }
+  .verdict-note{ font-size:15px; font-weight:500; }
+
+  .criteria{ list-style:none; margin:14px 0 0; padding:0; display:grid; gap:10px; }
+  .criteria li{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border:1px solid var(--line); border-radius:12px; padding:12px 16px;
+    font-size:15px; flex-wrap:wrap;
+  }
+  .criteria .name{ font-weight:700; }
+  .criteria .name .cond{ color:var(--muted); font-weight:400; font-size:13.5px; margin-left:8px; font-variant-numeric:tabular-nums; }
+  .criteria .state{ font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .criteria li.hit{ border-color:var(--blue); background:var(--blue-soft); }
+  .criteria li.hit .state{ color:var(--blue-dark); }
+  .criteria li.miss .state{ color:var(--orange); }
+
+  .prob-top{ display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  .prob-num{
+    font-family:"IBM Plex Mono", monospace; font-size:56px; font-weight:600;
+    color:var(--blue); line-height:1.05; font-variant-numeric:tabular-nums;
+  }
+  .prob-caption{ font-size:15px; font-weight:500; }
+  .bar{
+    height:20px; border-radius:999px; background:var(--track);
+    overflow:hidden; margin-top:14px;
+  }
+  .bar-fill{
+    height:100%; width:0%; border-radius:999px; background:var(--blue);
+    transition:width .25s ease;
+  }
+  .bar-scale{
+    display:flex; justify-content:space-between;
+    font-size:12px; color:var(--muted); margin-top:6px; font-variant-numeric:tabular-nums;
+  }
+  .formula{
+    margin-top:16px; font-family:"IBM Plex Mono", monospace; font-size:13px;
+    color:var(--muted); background:#F5F8FB; border-radius:10px; padding:12px 14px;
+    overflow-wrap:anywhere; line-height:1.7;
+  }
+
+  .similar{ display:grid; gap:10px; }
+  .sim-row{
+    display:flex; align-items:center; gap:16px;
+    border:1px solid var(--line); border-radius:14px; padding:14px 18px;
+  }
+  .sim-rank{
+    font-family:"IBM Plex Mono", monospace; font-size:15px; font-weight:600;
+    color:var(--blue); background:var(--blue-soft);
+    width:34px; height:34px; border-radius:50%; flex:none;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .sim-main{ flex:1; min-width:0; }
+  .sim-title{ font-weight:700; font-size:16.5px; }
+  .sim-title .date{ font-family:"IBM Plex Mono", monospace; font-weight:500; font-size:14.5px; color:var(--muted); margin-right:10px; }
+  .sim-detail{ color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; margin-top:1px; }
+  .badge{
+    flex:none; font-weight:900; font-size:15px; border-radius:999px; padding:5px 16px;
+  }
+  .badge.off{ background:var(--blue); color:#fff; }
+  .badge.on{ background:#EDF1F5; color:var(--muted); }
+
+  footer.disclaimer{
+    position:fixed; left:0; right:0;
+    bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    background:var(--ink); color:#E8EEF4;
+    font-size:13.5px; line-height:1.6; text-align:center;
+    padding:13px 20px;
+  }
+
+  @media (max-width:560px){
+    .wrap{ padding:20px 16px 32px; }
+    .control{ padding:16px 16px 12px; }
+    .value-box input[type="number"]{ width:84px; font-size:21px; }
+    .verdict-word{ font-size:38px; }
+    .prob-num{ font-size:46px; }
+    .sim-row{ gap:12px; padding:13px 14px; }
+    .badge{ padding:4px 13px; font-size:14px; }
+    footer.disclaimer{ font-size:12.5px; padding:11px 16px; }
+    body{ padding-bottom:calc(118px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bar-fill{ transition:none; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="lede">調整下面的陣風、平均風與雨量，看看臺北市會不會放颱風假。</p>
+  <p class="lede-sub">滑桿可以拖拉，右邊的數字也可以直接打字。橘色刻度是法規門檻的位置。</p>
+
+  <div class="controls">
+    <div class="control">
+      <div class="control-head">
+        <label class="control-label" for="gust-num">陣風 <span class="beaufort" id="gust-beaufort">8 級風</span></label>
+        <div class="value-box">
+          <input type="number" id="gust-num" min="0" max="60" step="0.1" value="20" inputmode="decimal" aria-label="陣風，公尺每秒">
+          <span class="unit">公尺／秒</span>
+        </div>
+      </div>
+      <div class="slider-row">
+        <input type="range" id="gust-range" min="0" max="60" step="0.1" value="20" aria-label="陣風滑桿">
+      </div>
+      <div class="scale"><span class="min">0</span><span class="threshold" style="left:40.8%">門檻 24.5</span><span class="max">60</span></div>
+    </div>
+
+    <div class="control">
+      <div class="control-head">
+        <label class="control-label" for="avg-num">平均風 <span class="beaufort" id="avg-beaufort">5 級以下</span></label>
+        <div class="value-box">
+          <input type="number" id="avg-num" min="0" max="40" step="0.1" value="9" inputmode="decimal" aria-label="平均風，公尺每秒">
+          <span class="unit">公尺／秒</span>
+        </div>
+      </div>
+      <div class="slider-row">
+        <input type="range" id="avg-range" min="0" max="40" step="0.1" value="9" aria-label="平均風滑桿">
+      </div>
+      <div class="scale"><span class="min">0</span><span class="threshold" style="left:34.8%">門檻 13.9</span><span class="max">40</span></div>
+    </div>
+
+    <div class="control">
+      <div class="control-head">
+        <label class="control-label" for="rain-num">24 小時雨量</label>
+        <div class="value-box">
+          <input type="number" id="rain-num" min="0" max="800" step="1" value="50" inputmode="decimal" aria-label="24 小時雨量，毫米">
+          <span class="unit">毫米</span>
+        </div>
+      </div>
+      <div class="slider-row">
+        <input type="range" id="rain-range" min="0" max="800" step="1" value="50" aria-label="24 小時雨量滑桿">
+      </div>
+      <div class="scale"><span class="min">0</span><span class="threshold" style="left:43.8%">門檻 350</span><span class="max">800</span></div>
+    </div>
+  </div>
+
+  <section class="result" aria-labelledby="h-standard">
+    <h2 id="h-standard">有沒有達到法規標準？</h2>
+    <p class="result-sub">平均風 ≥ 13.9 公尺／秒、陣風 ≥ 24.5 公尺／秒、24 小時雨量 ≥ 350 毫米，三項只要有一項成立就達標。</p>
+    <div class="verdict unmet" id="verdict" aria-live="polite">
+      <div class="verdict-word" id="verdict-word">沒達標</div>
+      <div class="verdict-note" id="verdict-note"></div>
+    </div>
+    <ul class="criteria" id="criteria"></ul>
+  </section>
+
+  <section class="result" aria-labelledby="h-prob">
+    <h2 id="h-prob">照過去的做法，有多可能放假？</h2>
+    <p class="result-sub">用臺北氣象站 2011 年 8 月到 2026 年 10 月共 83 個颱風日的歷史資料，依陣風與雨量估算放假機率。</p>
+    <div class="prob-top">
+      <div class="prob-num" id="prob-num" aria-live="polite">—</div>
+      <div class="prob-caption">的機率會放假</div>
+    </div>
+    <div class="bar" role="img" id="prob-bar-wrap" aria-label="">
+      <div class="bar-fill" id="prob-bar"></div>
+    </div>
+    <div class="bar-scale"><span>0%</span><span>50%</span><span>100%</span></div>
+    <div class="formula">機率 = 1 / (1 + e<sup>−(−8.53 + 0.32 × 陣風 + 0.91 × ln(1 + 雨量))</sup>)</div>
+  </section>
+
+  <section class="result" aria-labelledby="h-similar">
+    <h2 id="h-similar">歷史上最像的 3 個颱風日</h2>
+    <p class="result-sub">在 83 個颱風日裡，找陣風與雨量跟現在設定最接近的 3 天，看看那天臺北市放了沒。</p>
+    <div class="similar" id="similar"></div>
+  </section>
+</main>
+
+<footer class="disclaimer">這是資料科學期末報告的教學工具，用臺北氣象站的歷史資料做成，不是官方公告。是否停班停課，請以行政院人事行政總處公告為準。</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // 日期,颱風,陣風,平均風,雨量,臺北市決定（臺北氣象站，2011-08 至 2026-10，共 83 筆）
+  var CSV = [
+    "2011-08-28,南瑪都,18.3,8.6,28,沒放",
+    "2011-08-29,南瑪都,21.4,10.2,6.5,放",
+    "2011-08-30,南瑪都,12.8,6.1,5.5,沒放",
+    "2012-06-20,泰利,12.3,6.1,15,放",
+    "2012-06-21,泰利,6.1,3.4,10.5,沒放",
+    "2012-08-01,蘇拉,22.2,7.8,89,放",
+    "2012-08-02,蘇拉,21.9,7.6,158,放",
+    "2012-08-03,蘇拉,13.5,6.5,11.5,沒放",
+    "2012-08-23,天秤,15.1,7.1,12.5,沒放",
+    "2012-08-24,天秤,19.8,9.4,1,沒放",
+    "2012-08-28,天秤,11.5,5.6,7.3,沒放",
+    "2013-07-12,蘇力,23.5,8.6,27,放",
+    "2013-07-13,蘇力,33.8,14.7,63.5,放",
+    "2013-08-21,潭美,14.7,6.9,219.5,放",
+    "2013-08-22,潭美,9.1,4.7,39,沒放",
+    "2013-08-29,康芮,15.2,6.3,64.5,沒放",
+    "2013-10-06,菲特,21.2,8.6,51.5,沒放",
+    "2013-10-07,菲特,8.2,4.3,0,沒放",
+    "2014-07-23,麥德姆,26.5,11.3,45.5,放",
+    "2014-09-21,鳳凰,18.6,9.3,67.5,放",
+    "2014-09-22,鳳凰,11.9,5.4,97.5,沒放",
+    "2015-07-07,蓮花,13.1,5.7,0,沒放",
+    "2015-07-10,昌鴻,19,7,91,放",
+    "2015-07-11,昌鴻,17.6,7.8,0,沒放",
+    "2015-08-07,蘇迪勒,25.5,9.6,16.2,放",
+    "2015-08-08,蘇迪勒,39.2,15.9,306.7,放",
+    "2015-08-09,蘇迪勒,13.2,6.9,4,沒放",
+    "2015-08-22,天鵝,15.1,7.1,4,沒放",
+    "2015-09-27,杜鵑,5.2,2.6,18,沒放",
+    "2015-09-28,杜鵑,37.1,14.4,203.9,放",
+    "2015-09-29,杜鵑,30.5,11.3,6.5,放",
+    "2016-07-07,尼伯特,12.2,6.3,14.6,沒放",
+    "2016-07-08,尼伯特,19.1,8.7,13.4,放",
+    "2016-07-09,尼伯特,16.7,8,12.9,沒放",
+    "2016-09-13,莫蘭蒂,13.2,6.3,2,沒放",
+    "2016-09-14,莫蘭蒂,23.1,9.9,18.9,沒放",
+    "2016-09-15,莫蘭蒂,14.2,6.8,0.6,沒放",
+    "2016-09-16,馬勒卡,10.2,3.9,0.5,沒放",
+    "2016-09-17,馬勒卡,15.6,6.3,64.5,放",
+    "2016-09-18,馬勒卡,13.8,5.4,29,沒放",
+    "2016-09-26,梅姬,12.4,5.4,5.7,沒放",
+    "2016-09-27,梅姬,37.7,13.6,181.5,放",
+    "2016-09-28,梅姬,30.3,11.9,3.3,放",
+    "2017-07-28,尼莎,12.8,6.2,5.4,沒放",
+    "2017-07-29,尼莎,41.9,14.3,38.2,放",
+    "2017-07-30,尼莎,21,10.3,0,放",
+    "2017-07-31,海棠,18.6,8,5.5,沒放",
+    "2017-08-21,天鴿,12.7,6.7,3.3,沒放",
+    "2017-08-22,天鴿,16,7.4,0.5,沒放",
+    "2018-07-10,瑪莉亞,20.9,8.9,34.8,放",
+    "2018-07-11,瑪莉亞,19.1,8.6,71.6,沒放",
+    "2019-07-18,丹娜絲,10,4.1,12,沒放",
+    "2019-08-08,利奇馬,11.4,5.4,27.5,沒放",
+    "2019-08-09,利奇馬,21.7,7.7,42.2,放",
+    "2019-08-24,白鹿,21.4,8.7,9.1,沒放",
+    "2019-08-25,白鹿,14.2,6.8,0.2,沒放",
+    "2019-09-30,米塔,22.4,9,79,放",
+    "2019-10-01,米塔,17.1,7.1,12.5,沒放",
+    "2020-11-07,閃電,16.2,8.3,0,沒放",
+    "2021-09-11,璨樹,17.6,7.4,1.5,沒放",
+    "2021-09-12,璨樹,15.5,6.7,87.5,放",
+    "2021-09-13,璨樹,13.5,5.7,0,沒放",
+    "2022-09-03,軒嵐諾,12.1,5.5,35,沒放",
+    "2022-09-04,軒嵐諾,17.6,6.4,37,沒放",
+    "2023-08-03,卡努,21.6,10.2,35,放",
+    "2023-08-04,卡努,21.1,10.1,0,沒放",
+    "2024-07-24,凱米,20.9,8.5,88.5,放",
+    "2024-07-25,凱米,16,6.9,30.5,放",
+    "2024-07-26,凱米,5.2,3,10,沒放",
+    "2024-10-02,山陀兒,17.8,7.4,14.5,放",
+    "2024-10-03,山陀兒,16.5,6.2,22,放",
+    "2024-10-04,山陀兒,12.4,4.8,6,沒放",
+    "2024-10-31,康芮,29.4,13,258,放",
+    "2024-11-01,康芮,15.7,5.8,6,沒放",
+    "2025-07-06,丹娜絲,13.2,6.3,0,沒放",
+    "2025-07-07,丹娜絲,15.1,5.8,13.5,沒放",
+    "2025-11-11,鳳凰,15.3,5.3,18.5,沒放",
+    "2025-11-12,鳳凰,13.9,5.4,1,沒放",
+    "2026-07-10,巴威,12.4,5,9.5,放",
+    "2026-07-11,巴威,17.8,8.6,89,放",
+    "2026-07-12,巴威,6.2,3.1,1,沒放",
+    "2026-10-23,薔琵,22.5,7.3,63,放",
+    "2026-10-24,薔琵,14.8,6.1,84,放"
+  ];
+
+  var DATA = CSV.map(function (line) {
+    var p = line.split(",");
+    return {
+      date: p[0],
+      name: p[1],
+      gust: parseFloat(p[2]),
+      avg: parseFloat(p[3]),
+      rain: parseFloat(p[4]),
+      off: p[5] === "放"
+    };
+  });
+
+  // 蒲福風級下限（公尺／秒）
+  var BEAUFORT = [
+    [6, 10.8], [7, 13.9], [8, 17.2], [9, 20.8], [10, 24.5],
+    [11, 28.5], [12, 32.7], [13, 37.0], [14, 41.5], [15, 46.2], [16, 51.0]
+  ];
+
+  function beaufortLabel(v) {
+    var level = null;
+    for (var i = 0; i < BEAUFORT.length; i++) {
+      if (v >= BEAUFORT[i][1]) level = BEAUFORT[i][0];
+    }
+    return level === null ? "5 級以下" : level + " 級風";
+  }
+
+  function fmt(v, digits) {
+    var s = v.toFixed(digits);
+    if (s.indexOf(".") !== -1) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return s;
+  }
+
+  var fields = {
+    gust: { range: document.getElementById("gust-range"), num: document.getElementById("gust-num"), min: 0, max: 60 },
+    avg:  { range: document.getElementById("avg-range"),  num: document.getElementById("avg-num"),  min: 0, max: 40 },
+    rain: { range: document.getElementById("rain-range"), num: document.getElementById("rain-num"), min: 0, max: 800 }
+  };
+
+  function clamp(field, v) {
+    if (!isFinite(v)) v = field.min;
+    return Math.min(field.max, Math.max(field.min, v));
+  }
+
+  function readValues() {
+    return {
+      gust: clamp(fields.gust, parseFloat(fields.gust.num.value)),
+      avg: clamp(fields.avg, parseFloat(fields.avg.num.value)),
+      rain: clamp(fields.rain, parseFloat(fields.rain.num.value))
+    };
+  }
+
+  function paintSlider(field, v) {
+    var pct = ((v - field.min) / (field.max - field.min)) * 100;
+    field.range.style.setProperty("--fill", pct + "%");
+  }
+
+  function render() {
+    var v = readValues();
+
+    paintSlider(fields.gust, v.gust);
+    paintSlider(fields.avg, v.avg);
+    paintSlider(fields.rain, v.rain);
+
+    document.getElementById("gust-beaufort").textContent = beaufortLabel(v.gust);
+    document.getElementById("avg-beaufort").textContent = beaufortLabel(v.avg);
+
+    /* ---- 結果 1：法規標準 ---- */
+    var criteria = [
+      { name: "平均風", cond: "≥ 13.9 公尺／秒", value: v.avg, threshold: 13.9, unit: "公尺／秒", digits: 1 },
+      { name: "陣風", cond: "≥ 24.5 公尺／秒", value: v.gust, threshold: 24.5, unit: "公尺／秒", digits: 1 },
+      { name: "24 小時雨量", cond: "≥ 350 毫米", value: v.rain, threshold: 350, unit: "毫米", digits: 1 }
+    ];
+    var met = criteria.filter(function (c) { return c.value >= c.threshold; });
+
+    var verdict = document.getElementById("verdict");
+    var word = document.getElementById("verdict-word");
+    var note = document.getElementById("verdict-note");
+    if (met.length > 0) {
+      verdict.className = "verdict met";
+      word.textContent = "達標";
+      note.textContent = met.map(function (c) { return c.name; }).join("、") + "已達到停班停課標準。";
+    } else {
+      verdict.className = "verdict unmet";
+      word.textContent = "沒達標";
+      note.textContent = "三項都還沒到門檻，各項還差多少看下面。";
+    }
+
+    document.getElementById("criteria").innerHTML = criteria.map(function (c) {
+      var hit = c.value >= c.threshold;
+      var state = hit
+        ? "✓ 已達標（" + fmt(c.value, c.digits) + " " + c.unit + "）"
+        : "還差 " + fmt(c.threshold - c.value, c.digits) + " " + c.unit;
+      return '<li class="' + (hit ? "hit" : "miss") + '">' +
+        '<span class="name">' + c.name + '<span class="cond">' + c.cond + "</span></span>" +
+        '<span class="state">' + state + "</span></li>";
+    }).join("");
+
+    /* ---- 結果 2：放假機率 ---- */
+    var z = -8.53 + 0.32 * v.gust + 0.91 * Math.log(1 + v.rain);
+    var p = 1 / (1 + Math.exp(-z));
+    var label;
+    if (p > 0.99) label = "99% 以上";
+    else if (p < 0.01) label = "1% 以下";
+    else label = Math.round(p * 100) + "%";
+    document.getElementById("prob-num").textContent = label;
+    document.getElementById("prob-bar").style.width = (p * 100).toFixed(1) + "%";
+    document.getElementById("prob-bar-wrap").setAttribute("aria-label", "放假機率 " + label);
+
+    /* ---- 結果 3：最像的 3 個颱風日 ---- */
+    var lnRain = Math.log(1 + v.rain);
+    var ranked = DATA.map(function (d) {
+      var dg = (v.gust - d.gust) / 7.3;
+      var dr = (lnRain - Math.log(1 + d.rain)) / 1.6;
+      return { d: d, dist: Math.sqrt(dg * dg + dr * dr) };
+    }).sort(function (a, b) { return a.dist - b.dist; }).slice(0, 3);
+
+    document.getElementById("similar").innerHTML = ranked.map(function (r, i) {
+      var d = r.d;
+      return '<div class="sim-row">' +
+        '<div class="sim-rank">' + (i + 1) + "</div>" +
+        '<div class="sim-main">' +
+          '<div class="sim-title"><span class="date">' + d.date + "</span>" + d.name + "</div>" +
+          '<div class="sim-detail">陣風 ' + fmt(d.gust, 1) + " 公尺／秒 · 雨量 " + fmt(d.rain, 1) + " 毫米</div>" +
+        "</div>" +
+        '<div class="badge ' + (d.off ? "off" : "on") + '">' + (d.off ? "放" : "沒放") + "</div>" +
+        "</div>";
+    }).join("");
+  }
+
+  Object.keys(fields).forEach(function (key) {
+    var field = fields[key];
+    field.range.addEventListener("input", function () {
+      field.num.value = field.range.value;
+      render();
+    });
+    field.num.addEventListener("input", function () {
+      var v = parseFloat(field.num.value);
+      if (isFinite(v)) field.range.value = clamp(field, v);
+      render();
+    });
+    field.num.addEventListener("change", function () {
+      // 打完字離開欄位後，把超出範圍的值拉回範圍內
+      var v = clamp(field, parseFloat(field.num.value));
+      field.num.value = fmt(v, key === "rain" ? 1 : 1);
+      field.range.value = v;
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
