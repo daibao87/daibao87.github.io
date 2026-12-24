@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Steam 遊戲評價與價格分析</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --ink:#211f18; --muted:#6f6a5c; --paper:#f3f0e7; --card:#fffdf8;
+    --line:#ddd6c6; --red:#dd2f24; --red-dark:#b91f16; --beige:#ece5d3;
+    --green:#1d7a4f; --blue:#2456c8; --orange:#d97a16; --hero:#1a1b12;
+  }
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    line-height:1.65;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  button{font:inherit;cursor:pointer;min-height:36px}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  /* ---------- hero (after the reference) ---------- */
+  .hero{background:var(--hero);color:#f4f1e6;padding:52px 0 40px}
+  .kicker{letter-spacing:.14em;font-size:13px;color:#c9c4ae;text-transform:uppercase;margin:0 0 14px}
+  .hero h1{font-size:clamp(34px,6vw,58px);line-height:1.15;margin:0 0 18px;font-weight:800;letter-spacing:.01em}
+  .hero h1 .accent{color:#ff5546}
+  .hero .lede{max-width:820px;color:#ddd8c6;margin:0 0 28px;font-size:16.5px}
+  .hero .lede b{color:#fff}
+  .statgrid{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #4a4c3a;border-radius:14px;overflow:hidden}
+  .stat{padding:18px 20px;border-right:1px solid #4a4c3a}
+  .stat:last-child{border-right:0}
+  .stat .num{font-size:clamp(26px,4vw,38px);font-weight:800;line-height:1.1}
+  .stat .num small{font-size:15px;font-weight:600;color:#c9c4ae}
+  .stat .lab{color:#c9c4ae;font-size:13.5px;margin-top:4px}
+  .metarow{display:flex;flex-wrap:wrap;gap:8px 28px;color:#c9c4ae;font-size:14px;margin:18px 2px 22px}
+  .metarow b{color:#fff;font-weight:700}
+  .csvbtn{background:var(--red);color:#fff;border:0;border-radius:999px;padding:12px 26px;font-weight:700;font-size:15.5px}
+  .csvbtn:hover{background:var(--red-dark)}
+
+  /* ---------- sticky pill nav ---------- */
+  .pillnav{position:sticky;top:0;z-index:20;background:rgba(243,240,231,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(4px)}
+  .pillnav .wrap{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;padding-bottom:12px}
+  .pillnav a{text-decoration:none;border:1px solid #c9c1ab;background:#fbf9f2;border-radius:999px;
+    padding:7px 16px;font-weight:700;font-size:14.5px;min-height:36px;display:inline-flex;align-items:center}
+  .pillnav a:hover{border-color:var(--ink)}
+
+  section{padding:38px 0 6px;scroll-margin-top:76px}
+  h2{font-size:27px;margin:0 0 6px;font-weight:800}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:15px}
+  .insight{background:var(--beige);border-radius:14px;padding:18px 22px;margin-bottom:20px}
+  .insight p{margin:0 0 10px}
+  .insight p:last-child{margin-bottom:0}
+  .insight .lead{color:var(--red-dark);font-weight:800}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:20px}
+  .card h3{margin:0 0 14px;font-size:18px}
+  .note{color:var(--muted);font-size:13.5px;margin:12px 0 0}
+
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:10px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+  th:first-child,td:first-child{text-align:left}
+  thead th{color:var(--muted);font-size:13.5px;font-weight:700;border-bottom:2px solid var(--line)}
+  tbody tr:last-child td{border-bottom:0}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  .histgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+  .hist h4{margin:0 0 2px;font-size:16px}
+  .hist .hsub{color:var(--muted);font-size:13px;margin-bottom:8px}
+  .hist svg{width:100%;height:auto;display:block}
+
+  .toggle{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+  .toggle .tlab{color:var(--muted);font-weight:700;font-size:14px;margin-right:2px}
+  .toggle button{border:1px solid #c9c1ab;background:#fbf9f2;border-radius:999px;padding:7px 16px;font-weight:700;font-size:14.5px}
+  .toggle button[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+
+  .rankrow{display:grid;grid-template-columns:34px minmax(130px,220px) 1fr 92px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #eee6d2}
+  .rankrow:last-child{border-bottom:0}
+  .rankrow .rk{font-weight:800;color:var(--muted);text-align:center}
+  .rankrow.top .rk{color:var(--red)}
+  .rankrow .nm{font-weight:700;line-height:1.35}
+  .rankrow .nm small{display:block;color:var(--muted);font-weight:500;font-size:12.5px}
+  .bar{height:16px;background:#efe9d8;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--red);border-radius:4px}
+  .rankrow .val{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+
+  .scatterwrap svg{width:100%;height:auto;display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13.5px;color:var(--muted);margin-top:10px}
+  .legend .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+  .verdict{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+  .verdict .v{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .verdict .v h3{margin:0 0 6px;font-size:16px;color:var(--red-dark)}
+  .verdict .v p{margin:0;font-size:15px}
+
+  .gamegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .game{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;overflow:hidden;text-decoration:none;transition:border-color .15s}
+  .game:hover{border-color:#a89d7d}
+  .game .thumb{position:relative}
+  .game img{width:100%;aspect-ratio:616/353;object-fit:cover;display:block;background:#222}
+  .game .off{position:absolute;left:10px;bottom:10px;background:var(--red);color:#fff;font-weight:800;
+    border-radius:8px;padding:3px 10px;font-size:15px}
+  .game .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .game h3{margin:0;font-size:17.5px;line-height:1.35}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:12.5px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);background:#fbf9f2}
+  .tag.lang{color:var(--green);border-color:#bcd8c8}
+  .tag.warn{color:var(--red-dark);border-color:#efc4bf}
+  .game .desc{margin:0;font-size:14.5px;color:#454136}
+  .game .fit{margin:0;font-size:14px}
+  .game .fit b{color:var(--red-dark)}
+  .ratings{margin-top:auto;padding-top:6px;display:grid;gap:5px;font-size:13px;color:var(--muted)}
+  .ratings .r{display:grid;grid-template-columns:86px 1fr 40px;gap:8px;align-items:center}
+  .ratings .bar{height:9px}
+  .ratings .bar i{background:var(--green)}
+  .ratings .r b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+  .price{display:flex;align-items:baseline;gap:10px;border-top:1px solid #eee6d2;padding-top:10px}
+  .price .now{font-size:22px;font-weight:800}
+  .price .was{color:var(--muted);text-decoration:line-through;font-size:14.5px}
+  .price .go{margin-left:auto;color:var(--red-dark);font-weight:800;font-size:14px;white-space:nowrap}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:28px 0}
+
+  footer{padding:34px 0 46px;color:var(--muted);font-size:13.5px}
+  footer a{color:var(--red-dark);font-weight:700}
+
+  @media (max-width:900px){
+    .gamegrid{grid-template-columns:repeat(2,1fr)}
+    .verdict{grid-template-columns:1fr}
+    .histgrid{grid-template-columns:1fr}
+  }
+  @media (max-width:640px){
+    .hero{padding:36px 0 30px}
+    .statgrid{grid-template-columns:repeat(2,1fr)}
+    .stat{border-bottom:1px solid #4a4c3a}
+    .stat:nth-child(2n){border-right:0}
+    .stat:nth-child(3),.stat:nth-child(4){border-bottom:0}
+    .gamegrid{grid-template-columns:1fr}
+    .rankrow{grid-template-columns:28px 1fr 76px}
+    .rankrow .barwrap{grid-column:2/4}
+    section{scroll-margin-top:118px}
+    /* data table becomes stacked rows */
+    table.stack thead{display:none}
+    table.stack tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+    table.stack td{display:flex;justify-content:space-between;gap:16px;border-bottom:0;padding:4px 0;text-align:right}
+    table.stack td::before{content:attr(data-label);color:var(--muted);font-weight:700;text-align:left}
+    table.stack td:first-child{font-weight:800;font-size:16px}
+    table.stack td:first-child::before{content:""}
+    table.stack td.num{white-space:normal}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">Steam 台灣商店 · 冬季特賣</p>
+    <h1>Steam <span class="accent">12 款</span>特價高評價遊戲</h1>
+    <p class="lede">從目前特價的遊戲裡，挑出<b>繁體中文評論與近 30 天評論都高</b>、涵蓋劇情、雙人合作、Roguelike、經營等類型的 12 款，做一次評價與價格分析：售價為台灣商店新台幣價格，好評率取商店頁的「繁體中文的評論」與「最近評論（過去 30 天）」。折扣深不代表評價高——這頁把兩件事分開看，再合起來排名。未查證歷史最低價，所以不把任何一款稱為「史低」。</p>
+    <div class="statgrid" id="statgrid"></div>
+    <div class="metarow" id="metarow"></div>
+    <button class="csvbtn" id="csvbtn" type="button">↓ 下載原始 CSV（12 列）</button>
+  </div>
+</header>
+
+<nav class="pillnav" aria-label="章節">
+  <div class="wrap">
+    <a href="#overview">總覽</a>
+    <a href="#ranking">排行榜</a>
+    <a href="#scatter">價格 × 評價</a>
+    <a href="#table">資料表</a>
+    <a href="#browse">遊戲瀏覽</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section id="overview">
+    <h2>總覽</h2>
+    <p class="sub">12 款的價格、折扣與好評率分布。好評率是商店頁顯示的整數百分比，評論數一併列出，避免只看百分比。</p>
+    <div class="insight" id="insights"></div>
+
+    <div class="card">
+      <h3>各欄位敘述統計</h3>
+      <div id="desctable"></div>
+      <p class="note">「加權好評率」以評論數為權重：評論越多的遊戲影響越大。巫師3與 Slay the Spire 的繁中評論含離題評論活動期間，Steam 已依其偏好設定排除該時段評論。</p>
+    </div>
+
+    <div class="card">
+      <h3>分布直方圖</h3>
+      <div class="histgrid" id="histgrid"></div>
+      <p class="note">價格明顯右偏：8 款在 NT$300 以內，柏德之門3（NT$1,039）與雙影奇境（NT$899）是僅有的兩款高價作。好評率則擠在 92%–98%，只有霍格華茲的傳承（86%）落在外面。</p>
+    </div>
+  </section>
+
+  <section id="ranking">
+    <h2>排行榜</h2>
+    <p class="sub">切換指標重新排序。綜合分數 = 近 30 天好評率 × 0.5 + 繁中好評率 × 0.3 + 折扣 × 0.2，滿分約 100；它獎勵「現在評價好、繁中玩家也買單、折扣有感」的遊戲，但不含價格高低——低價優先請切換到「售價低到高」。</p>
+    <div class="card">
+      <div class="toggle" id="ranktoggle" role="group" aria-label="排行榜指標">
+        <span class="tlab">指標</span>
+      </div>
+      <div id="ranklist"></div>
+    </div>
+    <div class="verdict">
+      <div class="v"><h3>只買一款</h3><p><b>雙人成行 NT$219（-80%）</b>，前提是找得到隊友；單人則選 <b>潛水員戴夫 NT$175（-50%）</b>，繁中好評 98%、近 30 天 96%，白天潛水、晚上開壽司店，節奏最容易上手。</p></div>
+      <div class="v"><h3>小資組合 NT$258</h3><p><b>Portal 2（NT$40）＋ Terraria（NT$94）＋ Slay the Spire（NT$124）</b>：解謎、沙盒、卡牌 Roguelike 各一，三款近 30 天好評都在 94% 以上，總價比一款雙影奇境還低。</p></div>
+      <div class="v"><h3>劇情優先</h3><p><b>柏德之門3 NT$1,039（-35%）</b>評價最穩（繁中 96%、近 30 天 97%）但價格最高、系統最龐大；預算有限改選 <b>光與影：33號遠征隊 NT$691（-30%）</b>或 <b>巫師3 NT$399（-60%）</b>。</p></div>
+    </div>
+  </section>
+
+  <section id="scatter">
+    <h2>價格 × 評價</h2>
+    <p class="sub">每一點是一款遊戲：橫軸是特價後售價，縱軸是近 30 天好評率，顏色是折扣深度。</p>
+    <div class="insight">
+      <p><span class="lead">貴不等於評價高</span>：售價與近 30 天好評率的相關係數 r = 0.05（n = 12），幾乎無關。NT$40 的 Portal 2（97%）評價高過 NT$899 的雙影奇境（94%）；高價買到的是內容量與製作規模，不是好評保證。</p>
+      <p><span class="lead">折扣最深的反而評價最低</span>：折扣與近 30 天好評率 r = -0.41，主要被霍格華茲的傳承（-90%、86%）拉動。把它拿掉，其餘 11 款的折扣與評價就沒有明顯關係——深折扣多半是老遊戲的定價策略，不是品質訊號。</p>
+      <p><span class="lead">左上角是甜蜜點</span>：NT$300 以內、近 30 天 96% 以上的有 Portal 2、Terraria、雙人成行、潛水員戴夫、Stardew Valley、Hades II 共 6 款，佔清單一半。</p>
+    </div>
+    <div class="card scatterwrap">
+      <h3>售價 vs 近 30 天好評率</h3>
+      <div id="scatterplot"></div>
+      <div class="legend">
+        <span><span class="dot" style="background:#dd2f24"></span>折扣 ≥ 75%</span>
+        <span><span class="dot" style="background:#d97a16"></span>折扣 50%–74%</span>
+        <span><span class="dot" style="background:#2456c8"></span>折扣 &lt; 50%</span>
+        <span>縱軸自 84% 起（非 0），放大差距用；點上數字為折扣。</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="table">
+    <h2>資料表</h2>
+    <p class="sub">12 款的完整數字。點欄位按鈕重新排序；語言欄是商店頁標示的介面／字幕支援。</p>
+    <div class="card">
+      <div class="toggle" id="sorttoggle" role="group" aria-label="資料表排序">
+        <span class="tlab">排序</span>
+      </div>
+      <div id="datatable"></div>
+      <p class="note">Stardew Valley 官方僅支援簡體中文介面（無繁中），介意的人請跳過或等社群繁中模組。Terraria 與 Slay the Spire 有繁中介面、無繁中字幕（兩者本就少有語音劇情）。</p>
+    </div>
+  </section>
+
+  <section id="browse">
+    <h2>遊戲瀏覽</h2>
+    <p class="sub">依類型篩選，點卡片前往 Steam 台灣商店頁確認即時價格。價格與評價為 2026-12-23 晚間擷取的快照，特賣結束後會變動。</p>
+    <div class="toggle" id="cattoggle" role="group" aria-label="類型篩選">
+      <span class="tlab">類型</span>
+    </div>
+    <div class="gamegrid" id="gamegrid"></div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    資料來源：<a href="https://store.steampowered.com/?cc=TW&amp;l=tchinese" target="_blank" rel="noopener">Steam 台灣商店</a>各遊戲頁面（售價、折扣、繁體中文評論與近 30 天評論好評率、語言支援），擷取於 2026-12-23 22:43（Asia/Taipei）。本頁特價截止時間依商店頁折扣結束時間換算為 2027-01-05 02:00（Asia/Taipei）。好評率為 Steam 顯示的整數百分比；未查證歷史價格，不宣稱任何一款為歷史新低。
+  </div>
+</footer>
+
+<script>
+/* Muse shopping: opens a product's details in the Muse app showing this page.
+   Keep this file unchanged; /opt/muse/assets/artifacts/references/product-cards.md
+   describes its API. Where no Muse app can open the details (a plain browser,
+   a shared copy), product links open the merchant page. */
+(function () {
+  "use strict";
+  if (window.museShopping) return;
+
+  var MAX_PRODUCT_JSON_LENGTH = 16384;
+  var webHostOpensProducts = false;
+  var boundProducts = new WeakMap();
+
+  // The web app announces what it handles once the page loads, so a page in
+  // any other frame never posts a request nobody will answer.
+  if (window.parent !== window) {
+    window.addEventListener("message", function (event) {
+      if (event.source !== window.parent) return;
+      var data = event.data;
+      if (!data || data.type !== "hatch:space:capabilities" || data.version !== 1) return;
+      webHostOpensProducts =
+        Array.isArray(data.capabilities) && data.capabilities.indexOf("open_product") !== -1;
+    });
+  }
+
+  function iosHandler() {
+    var webkit = window.webkit;
+    return (webkit && webkit.messageHandlers && webkit.messageHandlers.hatchSpacesShoppingKit) || null;
+  }
+
+  function androidBridge() {
+    var bridge = window._fwaSpacesShoppingKit;
+    return bridge && typeof bridge.openProduct === "function" ? bridge : null;
+  }
+
+  function canOpenProduct() {
+    return iosHandler() !== null || androidBridge() !== null || webHostOpensProducts;
+  }
+
+  function productJson(product) {
+    if (!product || typeof product !== "object") return null;
+    if (typeof product.name !== "string" || typeof product.url !== "string") return null;
+    if (!/^https?:\/\//i.test(product.url)) return null;
+    // Clients decode the record as a widget card, which needs absolute links.
+    if (product.image_url != null && product.image_url !== "" &&
+        !(typeof product.image_url === "string" && /^https?:\/\//i.test(product.image_url))) {
+      return null;
+    }
+    var json = JSON.stringify(product);
+    return json.length <= MAX_PRODUCT_JSON_LENGTH ? json : null;
+  }
+
+  function openProduct(product) {
+    var json = productJson(product);
+    if (json === null) {
+      return Promise.reject(new DOMException("Not a product card", "DataError"));
+    }
+    var handler = iosHandler();
+    if (handler !== null) {
+      return Promise.resolve(
+        handler.postMessage({ action: "open_product", product: JSON.parse(json) })
+      ).then(function () {});
+    }
+    var bridge = androidBridge();
+    if (bridge !== null) {
+      var result;
+      try {
+        result = bridge.openProduct(String(window.__fbAndroidBridgeAuthToken || ""), json);
+      } catch (error) {
+        result = null;
+      }
+      return result === "ok"
+        ? Promise.resolve()
+        : Promise.reject(new DOMException("Muse could not open the product", "AbortError"));
+    }
+    if (webHostOpensProducts) {
+      window.parent.postMessage(
+        { type: "hatch:space:open-product", version: 1, product: JSON.parse(json) },
+        "*"
+      );
+      return Promise.resolve();
+    }
+    return Promise.reject(new DOMException("No Muse app can open products here", "NotSupportedError"));
+  }
+
+  function bindProduct(element, product) {
+    boundProducts.set(element, product);
+  }
+
+  function boundProductFor(target) {
+    for (var node = target; node && node !== document; node = node.parentNode) {
+      if (boundProducts.has(node)) return { element: node, product: boundProducts.get(node) };
+    }
+    return null;
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var bound = boundProductFor(event.target);
+    if (bound === null || !canOpenProduct()) return;
+    event.preventDefault();
+    openProduct(bound.product).catch(function () {
+      window.open(bound.product.url, "_blank", "noopener");
+    });
+  });
+
+  Object.defineProperty(window, "museShopping", {
+    value: Object.freeze({
+      get canOpenProduct() {
+        return canOpenProduct();
+      },
+      openProduct: openProduct,
+      bindProduct: bindProduct
+    })
+  });
+})();
+</script>
+<script>
+(function(){
+"use strict";
+var GAMES=[
+ {id:1086940,name:"柏德之門3",short:"柏德之門3",year:2023,cat:"story",catLabel:"劇情 RPG",orig:1599,price:1039,off:35,tc:96,tcN:7000,recent:97,recentN:10548,lang:"繁中介面＋字幕",desc:"龍與地下城背景的隊伍制 RPG，每個選擇都牽動夥伴與劇情走向。",fit:"適合想玩一款能玩上百小時、重視劇情與自由度的人。",caution:"價格仍是清單最高，系統與內容量龐大，新手需要耐心。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1086940/59827b3d0abf2f29adacfe72fdfd11059d6974e2/capsule_616x353.jpg?t=1797422384"},
+ {id:1903340,name:"光與影：33號遠征隊",short:"33號遠征隊",year:2025,cat:"story",catLabel:"劇情 RPG",orig:988,price:691,off:30,tc:95,tcN:4543,recent:93,recentN:2106,lang:"繁中介面＋字幕",desc:"回合制 RPG 融合即時閃避與格擋，法國美好年代風格的奇幻世界。",fit:"適合喜歡劇情演出、又想要戰鬥有操作感的人。",caution:"折扣只有 30%，近 30 天好評 93% 是劇情類裡相對低的。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1903340/ace1b5701beca1efe90f67182170c8ab9320e9eb/capsule_616x353_tchinese.jpg?t=1797521634"},
+ {id:1426210,name:"雙人成行",short:"雙人成行",year:2021,cat:"coop",catLabel:"雙人合作",orig:1099,price:219,off:80,tc:95,tcN:3576,recent:96,recentN:3856,lang:"繁中介面＋字幕",desc:"專為雙人設計的合作冒險，可用好友通行證邀請一位好友免費同玩。",fit:"有固定隊友時是全清單 CP 值最高的一款，一份錢兩個人玩。",caution:"必須雙人遊玩，找不到隊友就先別買。",img:"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1426210/capsule_616x353.jpg?t=1796999535"},
+ {id:2001120,name:"雙影奇境",short:"雙影奇境",year:2025,cat:"coop",catLabel:"雙人合作",orig:1499,price:899,off:40,tc:96,tcN:973,recent:94,recentN:1038,lang:"繁中介面＋字幕",desc:"雙人成行團隊新作，在科幻與奇幻世界之間切換的雙人合作冒險。",fit:"玩完雙人成行、想找下一款雙人遊戲的人。",caution:"NT$899 偏貴，繁中評論僅 973 篇，樣本比其他款小。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2001120/5a3209f496e911ff2fa6dccd58c682c89632d09b/capsule_616x353.jpg?t=1763484567"},
+ {id:1145350,name:"Hades II",short:"Hades II",year:2025,cat:"rogue",catLabel:"Roguelike",orig:488,price:292,off:40,tc:92,tcN:1370,recent:96,recentN:1666,lang:"繁中介面＋字幕",desc:"希臘神話 Roguelike 動作遊戲，施展巫咒、對抗時間泰坦。",fit:"適合喜歡反覆挑戰、越打越順手的動作玩家。",caution:"繁中好評 92% 低於近 30 天的 96%，在地玩家評價稍有保留。",img:"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/65e1c51cf2950d70209d63e288d1c5ba3f86044b/capsule_616x353.jpg?t=1779901265"},
+ {id:646570,name:"Slay the Spire",short:"Slay the Spire",year:2019,cat:"rogue",catLabel:"Roguelike",orig:499,price:124,off:75,tc:97,tcN:3939,recent:94,recentN:987,lang:"繁中介面",desc:"卡牌構築 Roguelike 的代表作，組牌、拿遺物、爬塔。",fit:"適合喜歡動腦組牌、每局都不一樣的人，碎片時間也能玩。",caution:"近 30 天好評 94%，略低於繁中累計的 97%。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/646570/capsule_616x353.jpg?t=1774015376"},
+ {id:413150,name:"Stardew Valley",short:"Stardew Valley",year:2016,cat:"manage",catLabel:"經營模擬",orig:398,price:238,off:40,tc:98,tcN:5350,recent:98,recentN:7331,lang:"僅簡中介面",desc:"繼承祖父農場，種田、釣魚、採礦、經營小鎮生活。",fit:"評價是全清單最高（繁中與近 30 天皆 98%），適合想放鬆經營的人。",caution:"官方沒有繁體中文，只有簡體中文介面。",img:"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/413150/capsule_616x353.jpg?t=1786554168"},
+ {id:1868140,name:"潛水員戴夫 DAVE THE DIVER",short:"潛水員戴夫",year:2023,cat:"manage",catLabel:"經營模擬",orig:350,price:175,off:50,tc:98,tcN:7297,recent:96,recentN:2031,lang:"繁中介面＋字幕",desc:"白天潛水捕魚、晚上經營壽司店，穿插深海謎團劇情。",fit:"單人首選之一：繁中好評 98%，玩法多樣又不燒腦。",caution:"後期經營項目變多，節奏會比前期忙碌。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1868140/890058df24a6b0c8a768ef2573a700c00ff67463/capsule_616x353.jpg?t=1791478061"},
+ {id:620,name:"Portal 2",short:"Portal 2",year:2011,cat:"explore",catLabel:"解謎／沙盒",orig:198,price:40,off:80,tc:98,tcN:1768,recent:97,recentN:1775,lang:"繁中介面＋字幕",desc:"用傳送門解謎的第一人稱解謎經典，含雙人合作模式。",fit:"NT$40 全清單最便宜，繁中好評 98%，沒玩過就是直接買。",caution:"2011 年老遊戲，畫面與操作以今日標準看偏舊。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/620/02b755eb0cf5f41c1838a99c9a353ebce32a88cd/capsule_616x353.jpg?t=1790187113"},
+ {id:105600,name:"Terraria",short:"Terraria",year:2011,cat:"explore",catLabel:"解謎／沙盒",orig:188,price:94,off:50,tc:96,tcN:5937,recent:96,recentN:6044,lang:"繁中介面",desc:"2D 沙盒：挖掘、建造、打王，內容量大到像另一個人生。",fit:"NT$94 買到數百小時內容，適合喜歡自己找目標的人。",caution:"新手引導薄弱，前期容易不知道該做什麼。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/105600/capsule_616x353.jpg?t=1792530636"},
+ {id:292030,name:"巫師3：狂獵 — 重製版",short:"巫師3",year:2015,cat:"open",catLabel:"開放世界",orig:999,price:399,off:60,tc:96,tcN:9904,recent:97,recentN:16382,lang:"繁中介面＋字幕",desc:"黑暗奇幻開放世界 RPG，扮演狩魔獵人傑洛特尋找養女希里。",fit:"近 30 天評論量全清單最高（16,382 篇）且 97% 好評，口碑最穩的老將。",caution:"內容量龐大，主線加支線很容易破百小時。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/292030/b458604c139b3da5b42e75026b57454fb3742d8d/capsule_616x353_tchinese.jpg?t=1797005586"},
+ {id:990080,name:"霍格華茲的傳承",short:"霍格華茲的傳承",year:2023,cat:"open",catLabel:"開放世界",orig:1690,price:169,off:90,tc:86,tcN:4567,recent:86,recentN:2740,lang:"繁中介面＋字幕",desc:"魔法世界開放世界動作 RPG，在霍格華茲展開自己的傳奇。",fit:"折扣全清單最深（-90%），哈利波特粉絲用 NT$169 入學很划算。",caution:"繁中與近 30 天好評都只有 86%，是清單裡評價最低的一款。",img:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/990080/3f795a6fba1a710110ad16aa80583ecdf42812f4/capsule_616x353.jpg?t=1790708992"}
+];
+function fmt(n){return n.toLocaleString("en-US");}
+function median(a){var s=a.slice().sort(function(x,y){return x-y;}),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function mean(a){return a.reduce(function(s,v){return s+v;},0)/a.length;}
+function score(g){return g.recent*0.5+g.tc*0.3+g.off*0.2;}
+function el(id){return document.getElementById(id);}
+
+/* hero stats */
+var prices=GAMES.map(function(g){return g.price;});
+var recents=GAMES.map(function(g){return g.recent;});
+var weightedRecent=GAMES.reduce(function(s,g){return s+g.recent*g.recentN;},0)/GAMES.reduce(function(s,g){return s+g.recentN;},0);
+el("statgrid").innerHTML=
+ '<div class="stat"><div class="num">12 <small>款</small></div><div class="lab">特價且高評價（涵蓋多種類型）</div></div>'+
+ '<div class="stat"><div class="num">NT$40</div><div class="lab">最低售價 · Portal 2（-80%）</div></div>'+
+ '<div class="stat"><div class="num">-90<small>%</small></div><div class="lab">最高折扣 · 霍格華茲的傳承</div></div>'+
+ '<div class="stat"><div class="num">'+median(recents)+'<small>%</small></div><div class="lab">近 30 天好評率中位數（加權 '+weightedRecent.toFixed(1)+'%）</div></div>';
+el("metarow").innerHTML=
+ '<span>特價截止 <b>2027-01-05 02:00</b>（Asia/Taipei）</span>'+
+ '<span>售價中位數 <b>NT$'+Math.round(median(prices))+'</b>，8 款 ≤ NT$300</span>'+
+ '<span>12 款全買 <b>NT$'+fmt(prices.reduce(function(s,v){return s+v;},0))+'</b>（原價合計 NT$'+fmt(GAMES.reduce(function(s,g){return s+g.orig;},0))+'）</span>'+
+ '<span>資料擷取 <b>2026-12-23 22:43</b>（Asia/Taipei）</span>';
+
+/* insights */
+el("insights").innerHTML=
+ '<p><span class="lead">典型一款</span>：售價中位數 NT$'+Math.round(median(prices))+'、折扣中位數 '+median(GAMES.map(function(g){return g.off;}))+'%、近 30 天好評率中位數 '+median(recents)+'%。12 款裡 11 款近 30 天好評 ≥ 93%，評價門檻拉得很高，差異主要在價格與類型，不在品質。</p>'+
+ '<p><span class="lead">評價要看評論數</span>：雙影奇境繁中好評 96% 但只有 973 篇，巫師3的 96% 背後是 9,904 篇、近 30 天更有 16,382 篇。百分比相同，證據強度差一個數量級；本頁每個好評率都附評論數。</p>'+
+ '<p><span class="lead">繁中支援有一個例外</span>：11 款有繁體中文介面（其中 9 款含繁中字幕），只有 Stardew Valley 官方僅支援簡體中文——它同時是評價最高的一款，買之前先確認自己能不能接受簡中。</p>';
+
+/* descriptive table */
+function descRow(label,vals,unit,weighted){
+  return '<tr><td data-label="欄位">'+label+'</td><td data-label="最小" class="num">'+fmt(Math.min.apply(null,vals))+unit+'</td><td data-label="中位數" class="num">'+
+    (Math.round(median(vals)*10)/10)+unit+'</td><td data-label="平均" class="num">'+(Math.round(mean(vals)*10)/10)+unit+'</td><td data-label="最大" class="num">'+
+    fmt(Math.max.apply(null,vals))+unit+'</td><td data-label="加權值" class="num">'+(weighted||"—")+'</td></tr>';
+}
+var weightedTc=GAMES.reduce(function(s,g){return s+g.tc*g.tcN;},0)/GAMES.reduce(function(s,g){return s+g.tcN;},0);
+el("desctable").innerHTML='<table class="stack"><thead><tr><th>欄位（n = 12）</th><th>最小</th><th>中位數</th><th>平均</th><th>最大</th><th>加權值</th></tr></thead><tbody>'+
+ descRow("特價後售價（NT$）",prices,"")+
+ descRow("折扣",GAMES.map(function(g){return g.off;}),"%")+
+ descRow("繁中好評率",GAMES.map(function(g){return g.tc;}),"%",weightedTc.toFixed(1)+"%（依繁中評論數）")+
+ descRow("近 30 天好評率",recents,"%",weightedRecent.toFixed(1)+"%（依近 30 天評論數）")+
+ '</tbody></table>';
+
+/* histograms */
+function hist(title,sub,vals,bins,color,fmtTick){
+  var W=320,H=170,padL=6,padB=22,padT=20;
+  var counts=bins.map(function(){return 0;});
+  vals.forEach(function(v){
+    for(var i=0;i<bins.length;i++){ if(v<bins[i][1]||i===bins.length-1){counts[i]++;break;} }
+  });
+  var max=Math.max.apply(null,counts.concat([1]));
+  var bw=(W-padL*2)/bins.length;
+  var s='<div class="hist"><h4>'+title+'</h4><div class="hsub">'+sub+'</div><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'直方圖">';
+  counts.forEach(function(c,i){
+    var h=(H-padB-padT)*c/max, x=padL+i*bw, y=H-padB-h;
+    s+='<rect x="'+(x+3)+'" y="'+y+'" width="'+(bw-6)+'" height="'+h+'" rx="3" fill="'+color+'"><title>'+bins[i][2]+'：'+c+' 款</title></rect>';
+    if(c>0)s+='<text x="'+(x+bw/2)+'" y="'+(y-5)+'" text-anchor="middle" font-size="13" font-weight="700" fill="#211f18">'+c+'</text>';
+    s+='<text x="'+(x+bw/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="11.5" fill="#6f6a5c">'+fmtTick(bins[i])+'</text>';
+  });
+  s+='<line x1="'+padL+'" y1="'+(H-padB)+'" x2="'+(W-padL)+'" y2="'+(H-padB)+'" stroke="#ddd6c6"/></svg></div>';
+  return s;
+}
+el("histgrid").innerHTML=
+ hist("特價後售價","中位數 NT$"+Math.round(median(prices))+" · 8 款 ≤ NT$300",prices,
+   [[0,100,"<100"],[100,200,"100–199"],[200,300,"200–299"],[300,500,"300–499"],[500,800,"500–799"],[800,2000,"800+"]],
+   "#dd2f24",function(b){return b[2];})+
+ hist("折扣","中位數 50% · 5 款 ≥ 75%",GAMES.map(function(g){return g.off;}),
+   [[0,40,"<40%"],[40,60,"40–59%"],[60,80,"60–79%"],[80,101,"80%+"]],
+   "#2456c8",function(b){return b[2];})+
+ hist("近 30 天好評率","中位數 96% · 僅 1 款低於 92%",recents,
+   [[84,90,"84–89%"],[90,94,"90–93%"],[94,97,"94–96%"],[97,101,"97%+"]],
+   "#1d7a4f",function(b){return b[2];});
+
+/* ranking */
+var RANK_MODES=[
+ {key:"score",label:"綜合分數",val:function(g){return score(g);},show:function(g){return score(g).toFixed(1);},max:100},
+ {key:"recent",label:"近 30 天好評",val:function(g){return g.recent;},show:function(g){return g.recent+"%";},max:100},
+ {key:"off",label:"折扣深到淺",val:function(g){return g.off;},show:function(g){return "-"+g.off+"%";},max:100},
+ {key:"price",label:"售價低到高",val:function(g){return -g.price;},show:function(g){return "NT$"+fmt(g.price);},max:null}
+];
+function renderRank(mode){
+  var sorted=GAMES.slice().sort(function(a,b){return mode.val(b)-mode.val(a);});
+  var maxPrice=Math.max.apply(null,prices);
+  el("ranklist").innerHTML=sorted.map(function(g,i){
+    var pct=mode.key==="price"?(100-g.price/maxPrice*100):mode.val(g)/mode.max*100;
+    return '<div class="rankrow'+(i<3?" top":"")+'"><div class="rk">'+(i+1)+'</div>'+
+      '<div class="nm">'+g.name+'<small>'+g.catLabel+' · NT$'+fmt(g.price)+'（-'+g.off+'%）· 近 30 天 '+g.recent+'%</small></div>'+
+      '<div class="barwrap"><div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div></div>'+
+      '<div class="val">'+mode.show(g)+'</div></div>';
+  }).join("");
+}
+var rankToggle=el("ranktoggle");
+RANK_MODES.forEach(function(mode,i){
+  var b=document.createElement("button");b.type="button";b.textContent=mode.label;
+  b.setAttribute("aria-pressed",i===0?"true":"false");
+  b.addEventListener("click",function(){
+    rankToggle.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed","false");});
+    b.setAttribute("aria-pressed","true");renderRank(mode);
+  });
+  rankToggle.appendChild(b);
+});
+renderRank(RANK_MODES[0]);
+
+/* scatter */
+(function(){
+  var W=760,H=430,pl=52,pr=18,pt=26,pb=46;
+  var xMax=1100,yMin=84,yMax=100;
+  function X(v){return pl+(W-pl-pr)*v/xMax;}
+  function Y(v){return pt+(H-pt-pb)*(1-(v-yMin)/(yMax-yMin));}
+  function color(g){return g.off>=75?"#dd2f24":(g.off>=50?"#d97a16":"#2456c8");}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="售價與近 30 天好評率散布圖">';
+  [85,90,95,100].forEach(function(v){
+    s+='<line x1="'+pl+'" y1="'+Y(v)+'" x2="'+(W-pr)+'" y2="'+Y(v)+'" stroke="#e7dfca"/>';
+    s+='<text x="'+(pl-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="13" fill="#6f6a5c">'+v+'%</text>';
+  });
+  [0,250,500,750,1000].forEach(function(v){
+    s+='<line x1="'+X(v)+'" y1="'+pt+'" x2="'+X(v)+'" y2="'+(H-pb)+'" stroke="#f0e9d6"/>';
+    s+='<text x="'+X(v)+'" y="'+(H-pb+22)+'" text-anchor="middle" font-size="13" fill="#6f6a5c">NT$'+fmt(v)+'</text>';
+  });
+  s+='<text x="'+((pl+W-pr)/2)+'" y="'+(H-4)+'" text-anchor="middle" font-size="13.5" font-weight="700" fill="#454136">特價後售價</text>';
+  s+='<text x="24" y="'+((pt+H-pb)/2)+'" text-anchor="middle" font-size="13.5" font-weight="700" fill="#454136" transform="rotate(-90 24 '+((pt+H-pb)/2)+')">近 30 天好評率</text>';
+  var labelPos={620:[14,-10],105600:[14,4],990080:[14,4],646570:[14,-8],1868140:[14,14],1426210:[14,-10],413150:[14,6],1145350:[14,-8],292030:[14,4],1903340:[-8,-14],2001120:[-8,-14],1086940:[-8,-14]};
+  GAMES.forEach(function(g){
+    var cx=X(g.price),cy=Y(g.recent),lp=labelPos[g.id]||[14,4];
+    var anchor=lp[0]<0?"end":"start";
+    s+='<circle cx="'+cx+'" cy="'+cy+'" r="9" fill="'+color(g)+'" fill-opacity="0.88"><title>'+g.name+'：NT$'+fmt(g.price)+'（-'+g.off+'%），近 30 天 '+g.recent+'%</title></circle>';
+    s+='<text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">'+g.off+'</text>';
+    s+='<text x="'+(cx+lp[0])+'" y="'+(cy+lp[1]+4)+'" text-anchor="'+anchor+'" font-size="13" font-weight="700" fill="#211f18">'+g.short+'</text>';
+  });
+  s+='</svg>';
+  el("scatterplot").innerHTML=s;
+})();
+
+/* data table */
+var SORT_MODES=[
+ {key:"score",label:"綜合分數",fn:function(a,b){return score(b)-score(a);}},
+ {key:"price",label:"售價低到高",fn:function(a,b){return a.price-b.price;}},
+ {key:"off",label:"折扣深到淺",fn:function(a,b){return b.off-a.off;}},
+ {key:"recent",label:"近 30 天好評",fn:function(a,b){return b.recent-a.recent||b.recentN-a.recentN;}}
+];
+function renderTable(mode){
+  var sorted=GAMES.slice().sort(mode.fn);
+  var rows=sorted.map(function(g){
+    return '<tr><td data-label="遊戲">'+g.name+'<br><small style="color:#6f6a5c">'+g.catLabel+' · '+g.year+'</small></td>'+
+    '<td data-label="售價" class="num"><b>NT$'+fmt(g.price)+'</b><br><small style="color:#6f6a5c;text-decoration:line-through">NT$'+fmt(g.orig)+'</small></td>'+
+    '<td data-label="折扣" class="num">-'+g.off+'%</td>'+
+    '<td data-label="繁中好評" class="num">'+g.tc+'%<br><small style="color:#6f6a5c">'+fmt(g.tcN)+' 篇</small></td>'+
+    '<td data-label="近 30 天好評" class="num">'+g.recent+'%<br><small style="color:#6f6a5c">'+fmt(g.recentN)+' 篇</small></td>'+
+    '<td data-label="綜合分數" class="num">'+score(g).toFixed(1)+'</td>'+
+    '<td data-label="語言">'+g.lang+'</td></tr>';
+  }).join("");
+  el("datatable").innerHTML='<table class="stack"><thead><tr><th>遊戲</th><th>售價</th><th>折扣</th><th>繁中好評</th><th>近 30 天好評</th><th>綜合分數</th><th>語言</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+var sortToggle=el("sorttoggle");
+SORT_MODES.forEach(function(mode,i){
+  var b=document.createElement("button");b.type="button";b.textContent=mode.label;
+  b.setAttribute("aria-pressed",i===0?"true":"false");
+  b.addEventListener("click",function(){
+    sortToggle.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed","false");});
+    b.setAttribute("aria-pressed","true");renderTable(mode);
+  });
+  sortToggle.appendChild(b);
+});
+renderTable(SORT_MODES[0]);
+
+/* game cards */
+var CATS=[["all","全部"],["story","劇情 RPG"],["coop","雙人合作"],["rogue","Roguelike"],["manage","經營模擬"],["explore","解謎／沙盒"],["open","開放世界"]];
+function renderCards(cat){
+  var list=GAMES.filter(function(g){return cat==="all"||g.cat===cat;})
+    .sort(function(a,b){return score(b)-score(a);});
+  if(!list.length){el("gamegrid").innerHTML='<div class="empty">這個類型目前沒有符合的遊戲。</div>';return;}
+  el("gamegrid").innerHTML=list.map(function(g){
+    var langCls=g.lang.indexOf("僅")===0?"tag warn":"tag lang";
+    return '<a class="game" data-id="'+g.id+'" href="https://store.steampowered.com/app/'+g.id+'/?cc=TW&amp;l=tchinese" target="_blank" rel="noopener">'+
+      '<div class="thumb"><img src="assets/'+g.id+'.jpg" alt="'+g.name+' Steam 封面圖" loading="lazy"><span class="off">-'+g.off+'%</span></div>'+
+      '<div class="body"><h3>'+g.name+'</h3>'+
+      '<div class="tags"><span class="tag">'+g.catLabel+'</span><span class="tag">'+g.year+'</span><span class="'+langCls+'">'+g.lang+'</span></div>'+
+      '<p class="desc">'+g.desc+'</p>'+
+      '<p class="fit"><b>適合：</b>'+g.fit.replace(/^適合/,"")+'</p>'+
+      '<p class="fit"><b>注意：</b>'+g.caution+'</p>'+
+      '<div class="ratings">'+
+        '<div class="r"><span>繁中好評</span><div class="bar"><i style="width:'+g.tc+'%"></i></div><b>'+g.tc+'%</b></div>'+
+        '<div class="r"><span>近 30 天好評</span><div class="bar"><i style="width:'+g.recent+'%"></i></div><b>'+g.recent+'%</b></div>'+
+      '</div>'+
+      '<div class="price"><span class="now">NT$'+fmt(g.price)+'</span><span class="was">NT$'+fmt(g.orig)+'</span><span class="go">前往 Steam →</span></div>'+
+      '</div></a>';
+  }).join("");
+  if(window.museShopping){
+    list.forEach(function(g){
+      var node=el("gamegrid").querySelector('[data-id="'+g.id+'"]');
+      if(node)window.museShopping.bindProduct(node,{
+        type:"browser",citation_id:"steam-"+g.id,
+        url:"https://store.steampowered.com/app/"+g.id+"/?cc=TW&l=tchinese",
+        name:g.name,image_url:g.img,retailer_name:"Steam",
+        price:"NT$"+fmt(g.orig),sale_price:"NT$"+fmt(g.price),currency:"TWD"
+      });
+    });
+  }
+}
+var catToggle=el("cattoggle");
+CATS.forEach(function(c,i){
+  var b=document.createElement("button");b.type="button";b.textContent=c[1];
+  b.setAttribute("aria-pressed",i===0?"true":"false");
+  b.addEventListener("click",function(){
+    catToggle.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed","false");});
+    b.setAttribute("aria-pressed","true");renderCards(c[0]);
+  });
+  catToggle.appendChild(b);
+});
+renderCards("all");
+
+/* CSV download */
+el("csvbtn").addEventListener("click",function(){
+  var head="app_id,name,category,release_year,original_price_twd,sale_price_twd,discount_percent,tc_positive_percent,tc_reviews,recent30_positive_percent,recent30_reviews,language,composite_score,steam_url";
+  var lines=GAMES.map(function(g){
+    return [g.id,'"'+g.name.replace(/"/g,'""')+'"',g.catLabel,g.year,g.orig,g.price,g.off,g.tc,g.tcN,g.recent,g.recentN,g.lang,score(g).toFixed(1),
+      "https://store.steampowered.com/app/"+g.id+"/?cc=TW&l=tchinese"].join(",");
+  });
+  var blob=new Blob(["\ufeff"+head+"\n"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="steam-sale-games-2026-12-23.csv";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+});
+})();
+</script>
+</body>
+</html>
